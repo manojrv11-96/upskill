@@ -30,11 +30,13 @@ slice := make([]int, 5, 10)  // Capacity 10, length 5
 | Feature | Array | Slice |
 |---------|-------|-------|
 | Size | Fixed | Dynamic |
-| Type | Value | Reference |
-| Copying | Full copy | Shallow copy (header) |
+| Pass Type | Pass by Value (entire array copied) | Pass by Value (only header - 24 bytes) |
+| Copying | Full copy (expensive!) | Shallow copy of header only (cheap!) |
 | Function parameter | Less efficient | More efficient |
-| Memory allocation | Stack | Heap |
+| Memory allocation | Stack | Heap (underlying array) |
 | Comparison | Can use `==` | Cannot use `==` |
+| Data Modification | Changes don't affect caller | Changes DO affect caller (pointer to same data) |
+| Resize in function | Doesn't affect caller | Doesn't affect caller's slice (but does affect data) |
 
 ### Slice Structure (Internal)
 ```go
@@ -47,12 +49,37 @@ type SliceHeader struct {
 
 ### Real-world Example
 ```go
-func processData(arr [10]int) {}      // Copies entire array (wasteful)
-func processData(slice []int) {}       // Passes only header (3 fields)
+// ARRAYS - Passed by VALUE (entire array copied)
+func modifyArray(arr [5]int) {
+    arr[0] = 999  // Only modifies the COPY
+}
+
+func main() {
+    original := [5]int{1, 2, 3, 4, 5}
+    modifyArray(original)
+    fmt.Println(original)  // [1 2 3 4 5] - UNCHANGED!
+}
+
+// SLICES - Header passed by value, but points to SAME underlying array
+func modifySlice(slice []int) {
+    slice[0] = 999  // Modifies the SHARED underlying array
+    slice = append(slice, 100)  // Doesn't affect caller's slice
+}
+
+func main() {
+    original := []int{1, 2, 3, 4, 5}
+    modifySlice(original)
+    fmt.Println(original)  // [999 2 3 4 5] - CHANGED! (but not appended)
+}
+
+// Why this matters:
+func processData(arr [10]int) {}      // Copies entire array (10*8=80 bytes on 64-bit)
+func processData(slice []int) {}      // Copies only header (24 bytes on 64-bit)
+                                       // Header = pointer (8) + len (8) + cap (8)
 
 // Slices are preferred for:
 // - Variable-length data
-// - Function parameters
+// - Function parameters (efficient)
 // - Collections that grow/shrink
 ```
 
